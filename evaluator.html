@@ -1014,20 +1014,20 @@ function renderResumeBanner() {
 function rubricCardHtml(grade) {
   // One row per score. Grade 7/8 extends the standard list with 3.5 and 4.
   const standard = [
-    ['1',   'Much higher — A team'],
-    ['1.5', 'Slightly higher — Bubble A/B'],
-    ['2',   'About the same — B team'],
-    ['2.5', 'Slightly lower — Bubble B/Rec'],
-    ['3',   'Much lower — Rec']
+    ['1',   'Clear A Team'],
+    ['1.5', 'Bubble A/B'],
+    ['2',   'Clear B Team'],
+    ['2.5', 'Bubble B/Non-Select'],
+    ['3',   'Clear Non-Select']
   ];
   const g78 = [
-    ['1',   'Much higher — A team'],
-    ['1.5', 'Slightly higher — Bubble A/B'],
-    ['2',   'About the same — B team'],
-    ['2.5', 'Slightly lower — Bubble B/Rec'],
-    ['3',   'Much lower — C'],
-    ['3.5', 'Bubble C/Rec'],
-    ['4',   'Rec']
+    ['1',   'Clear A Team'],
+    ['1.5', 'Bubble A/B'],
+    ['2',   'Clear B Team'],
+    ['2.5', 'Bubble B Team / Non-Select'],
+    ['3',   'Clear C Team'],
+    ['3.5', 'Bubble C Team / Non-Select'],
+    ['4',   'Clear Non-Select']
   ];
   const rows = grade === '78' ? g78 : standard;
   const title = grade === '78' ? 'Grade 7/8 rubric' : 'Rubric';
