@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>ASC Select Commitment Check-in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FAFAF7; --surface: #FFFFFF;
+    --text: #1A1A1A; --text-2: #6B6B6B; --text-3: #9A9A95;
+    --border: #E5E5E0; --border-strong: #C8C8C0;
+    --accent: #800000; --accent-bg: #F6E0E0; --accent-text: #4A0000;
+    --warn-bg: #FEF3C7; --warn-text: #92400E; --warn-border: #FCD34D;
+    --danger: #B91C1C; --danger-bg: #FEE2E2;
+    --info-bg: #E0F2FE; --info-text: #075985; --info-border: #BAE6FD;
+    --radius: 8px; --radius-lg: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 760px; margin: 0 auto; padding: 24px 20px 90px; }
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-logo { height: 40px; width: auto; flex-shrink: 0; object-fit: contain; }
+  .brand-text-group { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+  .brand-title { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand-subtitle { font-size: 12px; color: var(--text-2); font-weight: 500; }
+  .save-status { font-size: 12px; color: var(--text-3); display: flex; align-items: center; gap: 6px; min-height: 18px; white-space: nowrap; }
+  .save-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); }
+  .save-status.saved .save-dot { background: var(--accent); }
+  .save-status.error .save-dot { background: var(--danger); }
+
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .subhead { color: var(--text-2); font-size: 14px; margin: 0 0 16px; }
+  .muted { color: var(--text-2); font-size: 13px; }
+  a { color: var(--accent); }
+
+  /* Step indicator */
+  .steps { display: flex; gap: 6px; margin: 0 0 18px; padding: 0; list-style: none; }
+  .steps li { flex: 1; }
+  .step { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-family: inherit; font-size: 13px; font-weight: 600; color: var(--text-2); cursor: pointer; text-align: left; }
+  .step .num { width: 22px; height: 22px; border-radius: 50%; background: #EFEFEA; color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+  .step.current { border-color: var(--accent); color: var(--accent-text); background: var(--accent-bg); }
+  .step.current .num { background: var(--accent); color: #fff; }
+  .step.done .num { background: var(--accent-bg); color: var(--accent-text); }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px 20px; margin-bottom: 16px; }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+
+  .banner { border-radius: var(--radius); padding: 12px 14px; margin-bottom: 16px; font-size: 14px; }
+  .banner.info { background: var(--info-bg); color: var(--info-text); border: 1px solid var(--info-border); }
+  .banner.warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+
+  .field { margin-bottom: 14px; }
+  .field-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .field-help { font-size: 12px; color: var(--text-2); margin: 0 0 8px; line-height: 1.5; }
+  .optional { font-weight: 400; color: var(--text-2); }
+  input[type="text"], input[type="email"], input[type="number"], textarea, select {
+    font-family: inherit; font-size: 16px; line-height: 1.4; color: var(--text); background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(128,0,0,.10); }
+  textarea { width: 100%; resize: vertical; min-height: 64px; }
+  input[type="text"], input[type="email"], select { width: 100%; }
+  select { min-height: 42px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 24px; }
+
+  .pill-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill-group.stack { flex-direction: column; align-items: stretch; }
+  .pill-group.stack .pill { text-align: left; }
+  .pill { padding: 8px 14px; font-family: inherit; font-size: 14px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; font-weight: 500; transition: all .12s; min-height: 38px; min-width: 46px; }
+  .pill:hover { border-color: var(--border-strong); }
+  .pill.selected { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* Stepper */
+  .stepper { display: inline-flex; align-items: stretch; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; height: 44px; }
+  .stepper input[type="number"] { width: 56px; border: 0; border-radius: 0; text-align: center; padding: 0; font-weight: 600; font-size: 17px; -moz-appearance: textfield; background: transparent; }
+  .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .stepper input:focus { box-shadow: none; background: #FBF4F4; }
+  .step-btn { width: 44px; border: 0; background: #F3F3EF; color: var(--text-2); font-size: 20px; line-height: 1; cursor: pointer; font-family: inherit; padding: 0; }
+  .step-btn:hover { background: #E9E9E3; color: var(--text); }
+  .step-btn:active { background: var(--accent-bg); color: var(--accent-text); }
+  .stepper.nonzero input { color: var(--accent-text); }
+  .stepper.unexc.nonzero input { color: var(--warn-text); }
+
+  .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 20px; font-size: 13px; color: var(--text-2); margin-top: 6px; }
+  .legend b { color: var(--text); font-weight: 600; }
+
+  /* Roster entry */
+  .roster-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .roster-row .idx { width: 24px; text-align: right; color: var(--text-3); font-size: 13px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  .roster-row input { flex: 1; min-width: 0; }
+  .x-btn { width: 36px; height: 36px; flex-shrink: 0; border: 1px solid transparent; background: none; color: var(--text-3); border-radius: var(--radius); font-size: 20px; line-height: 1; cursor: pointer; font-family: inherit; }
+  .x-btn:hover { color: var(--danger); border-color: var(--border); background: var(--surface); }
+
+  /* One player at a time */
+  .player-name { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; margin: 2px 0 14px; }
+  .count-group { border-top: 1px solid var(--border); padding: 14px 0 2px; }
+  .count-group h3 { font-size: 14px; font-weight: 600; margin: 0 0 10px; }
+  .count-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .cell-label { font-size: 12px; color: var(--text-2); margin-bottom: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .chip { font-family: inherit; font-size: 12px; font-weight: 500; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); cursor: pointer; }
+  .chip.seen { color: var(--text); border-color: var(--border-strong); }
+  .chip.flag { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+  .chip.current { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Review */
+  .table-wrap { overflow-x: auto; margin: 0 -20px; padding: 0 20px; }
+  table.review { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.review th { text-align: center; font-size: 12px; color: var(--text-2); font-weight: 600; padding: 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  table.review td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: center; vertical-align: top; }
+  table.review th.left, table.review td.left { text-align: left; }
+  table.review td.name { font-weight: 600; white-space: nowrap; }
+  table.review td.zero { color: var(--text-3); }
+  table.review td.unexc { color: var(--warn-text); font-weight: 600; }
+  table.review td.note { font-size: 12px; color: var(--text-2); max-width: 200px; }
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 20px; }
+  .meta-label { font-size: 12px; color: var(--text-2); }
+  .meta-value { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+
+  .link-btn { border: 0; background: none; padding: 0; font-family: inherit; font-size: 13px; font-weight: 500; color: var(--text-2); cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 2px; }
+  .link-btn:hover { color: var(--accent); text-decoration-color: var(--accent); }
+
+  .check-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px; }
+  .check-card label { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; cursor: pointer; }
+  .check-card input[type="checkbox"] { margin-top: 3px; width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--accent); }
+
+  button.btn { padding: 10px 16px; font-family: inherit; font-size: 15px; font-weight: 600; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: all .12s; min-height: 44px; }
+  button.btn:hover:not(:disabled) { border-color: var(--border-strong); }
+  button.btn:disabled { opacity: .45; cursor: not-allowed; }
+  button.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.btn-primary:hover:not(:disabled) { background: #660000; border-color: #660000; }
+  button.btn-ghost { background: transparent; border-color: transparent; color: var(--text-2); font-weight: 500; }
+  button.btn-ghost:hover:not(:disabled) { color: var(--text); background: #EFEFEA; }
+  .nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; }
+  .nav .btn-primary { flex: 1; max-width: 320px; margin-left: auto; }
+
+  .errors { background: var(--danger-bg); border: 1px solid #FCA5A5; color: var(--danger); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; font-size: 14px; }
+  .errors ul { margin: 6px 0 0 18px; padding: 0; }
+  .centered { text-align: center; padding: 48px 20px; max-width: 520px; margin: 0 auto; }
+  .result-icon { width: 56px; height: 56px; border-radius: 50%; background: var(--accent-bg); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 16px; font-size: 28px; }
+  .spinner { width: 22px; height: 22px; margin: 0 auto 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .summary-list { text-align: left; font-size: 14px; margin: 16px 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  .summary-list div + div { margin-top: 4px; }
+  .footer-note { font-size: 12px; color: var(--text-3); text-align: center; margin-top: 28px; }
+
+  @media (max-width: 600px) {
+    .page { padding: 16px 14px 80px; }
+    .card { padding: 16px; }
+    .step { justify-content: center; padding: 8px 4px; }
+    .step .label { display: none; }
+    .step.current .label { display: inline; }
+    .table-wrap { margin: 0 -16px; padding: 0 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <div class="brand">
+      <img class="brand-logo" src="asc-logo.png" alt="Arlington Soccer Club" onerror="this.style.display='none'" />
+      <div class="brand-text-group">
+        <div class="brand-title">Arlington Soccer Club</div>
+        <div class="brand-subtitle" id="brand-subtitle">Select commitment check-in</div>
+      </div>
+    </div>
+    <div class="save-status" id="save-status"></div>
+  </div>
+  <div id="content"></div>
+  <div class="footer-note" id="footer-note"></div>
+</div>
+
+<script>
+// =============================================================
+// CONFIGURATION
+// =============================================================
+// Paste the Apps Script Web app URL (Deploy > New deployment > Web app) here.
+const CONFIG = {
+  WEBHOOK_URL: 'https://script.google.com/macros/s/AKfycbwk9L5JGYst4Gxa0ODUAQ-ZJsVEVxM-htSDwbS-MGtq1KAfCD8sJzXnOcLZ2s6b4CMJ/exec',
+  DRAFT_KEY: 'asc-checkin-draft-v2',
+  AUTOSAVE_DEBOUNCE_MS: 400,
+  MAX_PLAYERS: 40
+};
+const TOURNAMENT_OPTIONS = [
+  ['attended', 'Attended all'],
+  ['partial_approved', 'Missed some (coach approved)'],
+  ['partial_unapproved', 'Missed some (not approved)'],
+  ['missed_approved', 'Missed all (coach approved)'],
+  ['missed_unapproved', 'Missed all (not approved)']
+];
+const COUNT_FIELDS = ['practMissedExc', 'practMissedUnexc', 'matchMissedExc', 'matchMissedUnexc'];
+const STEPS = [['team', 'Coach & team'], ['roster', 'Roster'], ['players', 'Players'], ['review', 'Review']];
+
+// Local testing: compliance.html?api=http://localhost:8765/api (localhost only).
+const params = new URLSearchParams(location.search);
+const isLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const API_URL = (isLocal && params.get('api')) ? params.get('api') : CONFIG.WEBHOOK_URL;
+
+// =============================================================
+// STATE
+// =============================================================
+let settings = null;        // from the server: season, period, accepting, dueDate, tournamentLabel, contactEmail, teams
+let state = null;           // see blankState()
+let view = 'loading';       // loading | form | submitting | success | error
+let errors = [];
+let submitInfo = null;
+let saveTimer = null;
+
+function newPlayer(first, last) {
+  return { first: first || '', last: last || '', practMissedExc: 0, practMissedUnexc: 0, matchMissedExc: 0, matchMissedUnexc: 0, tournament: 'attended', notes: '', seen: false };
+}
+function blankState(keep) {
+  keep = keep || {};
+  return {
+    step: 'team', idx: 0, reviewed: false, submittedAt: null,
+    team: { coachName: keep.coachName || '', coachEmail: keep.coachEmail || '', team: '',
+            practicesHeld: null, matchesPlayed: null, inTournament: null, notes: '' },
+    players: [newPlayer()]
+  };
+}
+function $(id) { return document.getElementById(id); }
+function toInt(v) { var n = parseInt(v, 10); return isNaN(n) ? null : n; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+function fmtDate(iso) { var d = new Date(iso); if (isNaN(d.getTime())) return String(iso || ''); return d.toLocaleString(undefined, { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+/** Sheets turns a typed date into a real date, which arrives as an ISO string; show it as "December 5, 2026". */
+function fmtDue(v) { v = String(v || ''); if (!/^\d{4}-\d\d-\d\dT/.test(v)) return v; var d = new Date(v); return isNaN(d.getTime()) ? v : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }); }
+function firstName(s) { s = String(s || '').trim(); if (!s) return ''; if (s.indexOf(',') >= 0 && !/&|\band\b/i.test(s)) return (s.split(',')[1] || '').trim().split(/\s+/)[0]; return s.split(/\s*(&|\band\b|\/)\s*/i)[0].split(/\s+/)[0]; }
+function teamName() { return state.team.team || ''; }
+function fullName(p) { return (p.first.trim() + ' ' + p.last.trim()).trim(); }
+function hasName(p) { return !!(p.first.trim() || p.last.trim()); }
+function hasData(p) { return COUNT_FIELDS.some(function (f) { return p[f] > 0; }) || !!p.notes.trim() || p.tournament !== 'attended'; }
+function isFlagged(p) { return COUNT_FIELDS.some(function (f) { return p[f] > 0; }) || (state.team.inTournament === true && p.tournament !== 'attended'); }
+function tournLabel(v) { return (TOURNAMENT_OPTIONS.find(function (o) { return o[0] === v; }) || ['', v])[1]; }
+
+// =============================================================
+// DRAFTS (localStorage on this device; nothing is read back from the server)
+// =============================================================
+function writeDraft() {
+  saveTimer = null;
+  if (!state || !settings) return;
+  try {
+    localStorage.setItem(CONFIG.DRAFT_KEY, JSON.stringify(Object.assign({}, state, { _period: settings.period })));
+    if (view === 'form') setSaveStatus('saved', 'Saved on this device');
+  } catch (e) { setSaveStatus('error', 'Could not save draft'); }
+}
+function saveDraft() { clearTimeout(saveTimer); saveTimer = setTimeout(writeDraft, CONFIG.AUTOSAVE_DEBOUNCE_MS); }
+function flushDraft() { if (saveTimer) { clearTimeout(saveTimer); writeDraft(); } }
+window.addEventListener('pagehide', flushDraft);
+window.addEventListener('beforeunload', flushDraft);
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushDraft(); });
+function loadDraft() { try { var raw = localStorage.getItem(CONFIG.DRAFT_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
+function setSaveStatus(cls, text) { var el = $('save-status'); el.className = 'save-status ' + (cls || ''); el.innerHTML = text ? '<span class="save-dot"></span>' + esc(text) : ''; }
+
+/** Rebuilds state from a saved draft. A draft from an earlier period keeps the coach, team and names only. */
+function restoreDraft(d) {
+  var s = blankState();
+  if (!d || typeof d !== 'object' || !d.team || !Array.isArray(d.players)) return null;
+  var samePeriod = d._period === settings.period;
+  ['coachName', 'coachEmail', 'team'].forEach(function (f) { s.team[f] = String(d.team[f] || ''); });
+  if ((settings.teams || []).indexOf(s.team.team) < 0) s.team.team = '';
+  s.players = d.players.filter(function (p) { return p && typeof p === 'object'; }).map(function (p) {
+    var np = newPlayer(String(p.first || ''), String(p.last || ''));
+    if (samePeriod) {
+      COUNT_FIELDS.forEach(function (f) { np[f] = Math.max(0, toInt(p[f]) || 0); });
+      np.tournament = TOURNAMENT_OPTIONS.some(function (o) { return o[0] === p.tournament; }) ? p.tournament : 'attended';
+      np.notes = String(p.notes || ''); np.seen = !!p.seen;
+    }
+    return np;
+  });
+  if (!s.players.length) s.players = [newPlayer()];
+  if (samePeriod) {
+    s.team.practicesHeld = toInt(d.team.practicesHeld); s.team.matchesPlayed = toInt(d.team.matchesPlayed);
+    s.team.inTournament = d.team.inTournament === true ? true : (d.team.inTournament === false ? false : null);
+    s.team.notes = String(d.team.notes || '');
+    s.submittedAt = d.submittedAt || null;
+    s.step = STEPS.some(function (x) { return x[0] === d.step; }) ? d.step : 'team';
+    s.idx = Math.min(Math.max(0, toInt(d.idx) || 0), s.players.length - 1);
+  }
+  return s;
+}
+
+// =============================================================
+// RENDER
+// =============================================================
+function render() {
+  var c = $('content');
+  if (view === 'loading') { c.innerHTML = '<div class="centered"><div class="spinner"></div><p class="muted">Loading…</p></div>'; return; }
+  if (view === 'error') { c.innerHTML = renderError(); return; }
+  if (view === 'success') { c.innerHTML = renderSuccess(); return; }
+  var body = { team: renderTeam, roster: renderRoster, players: renderPlayer, review: renderReview }[state.step]();
+  c.innerHTML = renderTitle() + renderSteps() + body;
+}
+
+function renderError() {
+  var e = errors[0] || {};
+  var contact = (settings && settings.contactEmail) || 'mclarkelauer@arlingtonsoccerclub.org';
+  return '<div class="centered"><div style="font-size:28px;margin-bottom:12px;">&#9888;</div><h2>' + esc(e.title || 'Something went wrong') + '</h2>' +
+    '<p class="muted" style="margin:8px 0 16px;">' + esc(e.message || '') + '</p>' +
+    (e.retry ? '<button type="button" class="btn" onclick="location.reload()">Try again</button>' : '') +
+    '<p class="muted" style="margin-top:20px;font-size:12px;">Questions? <a href="mailto:' + esc(contact) + '">' + esc(contact) + '</a></p></div>';
+}
+
+function renderTitle() {
+  var name = teamName();
+  var html = '<h1>' + (name ? esc(name) + ' &middot; ' : '') + esc(settings.season) + ' check-in</h1>' +
+    '<p class="subhead">' + esc(settings.period) + (settings.dueDate ? ' &middot; due ' + esc(settings.dueDate) : '') + '</p>';
+  if (settings.accepting === false) html += '<div class="banner warn">This check-in is closed. Contact the BAYS directors if you need to make a change.</div>';
+  else if (state.submittedAt) html += '<div class="banner info">You submitted this check-in from this device on <b>' + esc(fmtDate(state.submittedAt)) + '</b>. Submitting again replaces it. ' +
+    '<button type="button" class="link-btn" data-action="new-team">Check in a different team instead</button></div>';
+  return html;
+}
+
+function renderSteps() {
+  var cur = STEPS.findIndex(function (s) { return s[0] === state.step; });
+  return '<ol class="steps">' + STEPS.map(function (s, i) {
+    return '<li><button type="button" class="step' + (i === cur ? ' current' : (i < cur ? ' done' : '')) + '" data-action="goto" data-step="' + s[0] + '"' + (i === cur ? ' aria-current="step"' : '') + '>' +
+      '<span class="num">' + (i < cur ? '&#10003;' : (i + 1)) + '</span><span class="label">' + esc(s[1]) + '</span></button></li>';
+  }).join('') + '</ol>';
+}
+
+function renderErrors() {
+  if (!errors.length) return '';
+  return '<div class="errors"><b>Please fix the following:</b><ul>' + errors.map(function (e) { return '<li>' + esc(e.message) + '</li>'; }).join('') + '</ul></div>';
+}
+
+function textField(scope, field, label, value, opts) {
+  opts = opts || {};
+  return '<div class="field"><label class="field-label" for="f-' + field + '">' + esc(label) + (opts.optional ? ' <span class="optional">(optional)</span>' : '') + '</label>' +
+    '<input type="' + (opts.type || 'text') + '" id="f-' + field + '" data-scope="' + scope + '" data-field="' + field + '" value="' + esc(value) + '" maxlength="' + (opts.max || 80) + '"' +
+    (opts.autocomplete ? ' autocomplete="' + opts.autocomplete + '"' : '') + (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '') + '></div>';
+}
+function pills(scope, field, options, value, stack) {
+  return '<div class="pill-group' + (stack ? ' stack' : '') + '" data-scope="' + scope + '" data-field="' + field + '">' + options.map(function (o) {
+    var v = Array.isArray(o) ? o[0] : o, label = Array.isArray(o) ? o[1] : o;
+    return '<button type="button" class="pill' + (String(value) === String(v) ? ' selected' : '') + '" data-value="' + esc(v) + '" aria-pressed="' + (String(value) === String(v)) + '">' + esc(label) + '</button>';
+  }).join('') + '</div>';
+}
+function stepper(scope, field, value, opts) {
+  opts = opts || {};
+  var cls = 'stepper' + (opts.unexc ? ' unexc' : '') + (value > 0 ? ' nonzero' : '');
+  var v = (value === null || value === undefined) ? '' : value;
+  return '<div class="' + cls + '" data-scope="' + scope + '" data-field="' + field + '">' +
+    '<button type="button" class="step-btn" data-step="-1" aria-label="Decrease" tabindex="-1">&minus;</button>' +
+    '<input type="number" inputmode="numeric" min="0" step="1" value="' + esc(v) + '" placeholder="' + (opts.placeholder || '0') + '" aria-label="' + esc(opts.label || field) + '">' +
+    '<button type="button" class="step-btn" data-step="1" aria-label="Increase" tabindex="-1">+</button></div>';
+}
+
+// ---- Step 1: coach & team
+function renderTeam() {
+  var t = state.team, s = settings;
+  return '<div class="card"><h2>What the directors need</h2>' +
+    '<p class="muted" style="margin:0 0 8px;">For <b>every player</b> on your roster, report the facts for the ' + esc(s.season) + ' season so far: practices missed, Saturday league matches missed, and ' + esc(s.tournamentLabel) + ' attendance. ' +
+    'You are not being asked to judge anyone. The club applies the Select commitment policy consistently from what coaches report. Responses are confidential to the BAYS directors.</p>' +
+    '<p class="muted" style="margin:0;">Four steps: your team, your roster, each player in turn, then a review before you submit. About ten minutes.</p></div>' +
+
+    '<div class="card"><h2>Coach &amp; team</h2><div class="grid-2" style="margin-top:10px;">' +
+    textField('team', 'coachName', 'Your name', t.coachName, { autocomplete: 'name' }) +
+    textField('team', 'coachEmail', 'Your email', t.coachEmail, { type: 'email', autocomplete: 'email', max: 120 }) +
+    '<div class="field"><label class="field-label" for="f-team">' + esc(s.season) + ' team</label>' +
+    '<select id="f-team" data-scope="team" data-field="team"><option value="">Choose your team…</option>' +
+    (s.teams || []).map(function (name) { return '<option value="' + esc(name) + '"' + (name === t.team ? ' selected' : '') + '>' + esc(name) + '</option>'; }).join('') +
+    '</select></div>' +
+    '</div></div>' +
+
+    '<div class="card"><div class="card-head"><h2>Team totals so far this season</h2><span class="muted">From the first week of the season through today.</span></div><div class="grid-2">' +
+    '<div class="field"><span class="field-label">Practices held</span><p class="field-help">Team training sessions held so far (not counting cancellations).</p>' + stepper('team', 'practicesHeld', t.practicesHeld, { placeholder: '–', label: 'Practices held' }) + '</div>' +
+    '<div class="field"><span class="field-label">Saturday league matches played</span><p class="field-help">League games the team has played so far.</p>' + stepper('team', 'matchesPlayed', t.matchesPlayed, { placeholder: '–', label: 'League matches played' }) + '</div>' +
+    '<div class="field"><span class="field-label">Did the team compete in the ' + esc(s.tournamentLabel) + '?</span><p class="field-help">If not, the tournament question is skipped for every player.</p>' +
+    pills('team', 'inTournament', [['true', 'Yes'], ['false', 'No']], t.inTournament === null ? '' : String(t.inTournament)) + '</div>' +
+    '</div>' +
+    '<div class="field" style="margin:4px 0 0;"><label class="field-label" for="f-notes">Anything the directors should know about the team as a whole? <span class="optional">(optional)</span></label>' +
+    '<textarea id="f-notes" data-scope="team" data-field="notes" rows="2" maxlength="1000" placeholder="e.g. practices moved to one night a week in November">' + esc(t.notes) + '</textarea></div>' +
+    '</div>' +
+    renderErrors() +
+    '<div class="nav"><button type="button" class="btn btn-primary" data-action="next" data-step="roster">Next: roster</button></div>';
+}
+
+// ---- Step 2: roster
+function renderRoster() {
+  var rows = state.players.map(function (p, i) {
+    return '<div class="roster-row"><span class="idx">' + (i + 1) + '</span>' +
+      '<input type="text" data-r="' + i + '" data-field="first" placeholder="First name" value="' + esc(p.first) + '" maxlength="60" autocomplete="off" autocapitalize="words" aria-label="Player ' + (i + 1) + ' first name">' +
+      '<input type="text" data-r="' + i + '" data-field="last" placeholder="Last name" value="' + esc(p.last) + '" maxlength="60" autocomplete="off" autocapitalize="words" aria-label="Player ' + (i + 1) + ' last name">' +
+      '<button type="button" class="x-btn" data-action="remove-row" data-idx="' + i + '" aria-label="Remove player ' + (i + 1) + '" tabindex="-1">&times;</button></div>';
+  }).join('');
+  var named = state.players.filter(hasName).length;
+  return '<div class="card"><div class="card-head"><h2>Roster</h2><span class="muted">' + named + ' player' + (named === 1 ? '' : 's') + '</span></div>' +
+    '<p class="muted" style="margin:0 0 12px;">Enter every player on the team, including anyone who left during the season. Press <b>Tab</b> or <b>Enter</b> after a last name to start the next player, or use the + button. You can also paste a list of names, one per line.</p>' +
+    '<div id="roster-rows">' + rows + '</div>' +
+    '<button type="button" class="btn" data-action="add-row" style="margin-top:4px;">+ Add player</button></div>' +
+    renderErrors() +
+    '<div class="nav"><button type="button" class="btn btn-ghost" data-action="goto" data-step="team">Back</button>' +
+    '<button type="button" class="btn btn-primary" data-action="next" data-step="players">Next: player details</button></div>';
+}
+
+// ---- Step 3: one player at a time
+function renderPlayer() {
+  var i = state.idx, p = state.players[i], n = state.players.length, tm = state.team;
+  var chips = state.players.map(function (q, j) {
+    return '<button type="button" class="chip' + (j === i ? ' current' : (q.seen ? (isFlagged(q) ? ' flag' : ' seen') : '')) + '" data-action="jump" data-idx="' + j + '">' + esc(fullName(q)) + '</button>';
+  }).join('');
+  return '<div class="card"><div class="muted">Player ' + (i + 1) + ' of ' + n + '</div>' +
+    '<div class="player-name">' + esc(fullName(p)) + '</div>' +
+    '<div class="count-group"><h3>Practices missed <span class="optional">(of ' + esc(tm.practicesHeld) + ' held)</span></h3><div class="count-pair">' +
+    '<div><div class="cell-label">Excused</div>' + stepper('player', 'practMissedExc', p.practMissedExc, { label: 'Practices missed, excused' }) + '</div>' +
+    '<div><div class="cell-label">Unexcused</div>' + stepper('player', 'practMissedUnexc', p.practMissedUnexc, { unexc: true, label: 'Practices missed, unexcused' }) + '</div></div></div>' +
+    '<div class="count-group"><h3>Saturday league matches missed <span class="optional">(of ' + esc(tm.matchesPlayed) + ' played)</span></h3><div class="count-pair">' +
+    '<div><div class="cell-label">Excused</div>' + stepper('player', 'matchMissedExc', p.matchMissedExc, { label: 'Matches missed, excused' }) + '</div>' +
+    '<div><div class="cell-label">Unexcused</div>' + stepper('player', 'matchMissedUnexc', p.matchMissedUnexc, { unexc: true, label: 'Matches missed, unexcused' }) + '</div></div></div>' +
+    (tm.inTournament ? '<div class="count-group"><h3>' + esc(settings.tournamentLabel) + '</h3><div style="margin-bottom:12px;">' + pills('player', 'tournament', TOURNAMENT_OPTIONS, p.tournament, true) + '</div></div>' : '') +
+    '<div class="count-group"><label class="field-label" for="f-pnotes">Context for the directors <span class="optional">(optional)</span></label>' +
+    '<textarea id="f-pnotes" data-scope="player" data-field="notes" rows="2" maxlength="600" placeholder="e.g. injured Oct 10 – Nov 1; left the team in October">' + esc(p.notes) + '</textarea></div>' +
+    '<div class="legend" style="margin-top:12px;">' +
+    '<div><b>Excused:</b> illness, injury, school commitment, religious observance or family emergency, communicated to the coach beforehand (or as soon as possible).</div>' +
+    '<div><b>Unexcused:</b> no notice given, or a conflict with another activity, including club soccer or another sport.</div></div>' +
+    '</div>' +
+    renderErrors() +
+    '<div class="nav"><button type="button" class="btn btn-ghost" data-action="prev-player">' + (i === 0 ? 'Back to roster' : 'Previous') + '</button>' +
+    '<button type="button" class="btn btn-primary" data-action="next-player">' + (i === n - 1 ? 'Next: review' : 'Next player') + '</button></div>' +
+    '<div class="card" style="margin-top:16px;"><div class="muted" style="margin-bottom:6px;">Jump to a player</div><div class="chips">' + chips + '</div></div>';
+}
+
+// ---- Step 4: review
+function renderReview() {
+  var tm = state.team, s = settings, showTourn = tm.inTournament === true;
+  var num = function (v, unexc) { return '<td class="' + (v > 0 ? (unexc ? 'unexc' : '') : 'zero') + '">' + (v > 0 ? v : '–') + '</td>'; };
+  var rows = state.players.map(function (p, i) {
+    return '<tr><td class="left name">' + esc(fullName(p)) + '<div><button type="button" class="link-btn" data-action="jump" data-idx="' + i + '" aria-label="Edit ' + esc(fullName(p)) + '">Edit</button></div></td>' +
+      num(p.practMissedExc) + num(p.practMissedUnexc, true) + num(p.matchMissedExc) + num(p.matchMissedUnexc, true) +
+      (showTourn ? '<td class="' + (p.tournament === 'attended' ? 'zero' : 'unexc') + '">' + esc(p.tournament === 'attended' ? 'Attended' : tournLabel(p.tournament)) + '</td>' : '') +
+      '<td class="left note">' + esc(p.notes) + '</td></tr>';
+  }).join('');
+  var meta = function (label, value) { return '<div><div class="meta-label">' + esc(label) + '</div><div class="meta-value">' + esc(value) + '</div></div>'; };
+  var closed = s.accepting === false;
+  return '<div class="card"><div class="card-head"><h2>Coach &amp; team</h2><button type="button" class="link-btn" data-action="goto" data-step="team">Edit</button></div>' +
+    '<div class="summary-grid">' + meta('Team', teamName()) + meta('Coach', tm.coachName) + meta('Email', tm.coachEmail) +
+    meta('Practices held', tm.practicesHeld) + meta('League matches played', tm.matchesPlayed) + meta(s.tournamentLabel, tm.inTournament ? 'Competed' : 'Did not compete') + '</div>' +
+    (tm.notes.trim() ? '<p class="muted" style="margin:12px 0 0;"><b>Team note:</b> ' + esc(tm.notes) + '</p>' : '') + '</div>' +
+
+    '<div class="card"><div class="card-head"><h2>Players <span class="muted" style="font-weight:500;">' + state.players.length + '</span></h2><button type="button" class="link-btn" data-action="goto" data-step="roster">Edit roster</button></div>' +
+    '<div class="table-wrap"><table class="review"><thead>' +
+    '<tr><th class="left" rowspan="2">Player</th><th colspan="2">Practices missed</th><th colspan="2">Matches missed</th>' + (showTourn ? '<th rowspan="2">' + esc(s.tournamentLabel) + '</th>' : '') + '<th class="left" rowspan="2">Note</th></tr>' +
+    '<tr><th>Exc.</th><th>Unexc.</th><th>Exc.</th><th>Unexc.</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
+
+    renderErrors() +
+    '<div class="check-card"><label><input type="checkbox" id="reviewed"' + (state.reviewed ? ' checked' : '') + (closed ? ' disabled' : '') + '> I have reviewed every player on this roster and the counts above are accurate to the best of my records.</label></div>' +
+    '<div class="nav"><button type="button" class="btn btn-ghost" data-action="goto" data-step="players">Back</button>' +
+    '<button type="button" class="btn btn-primary" id="submit-btn"' + (closed || view === 'submitting' ? ' disabled' : '') + '>' + (view === 'submitting' ? 'Submitting…' : (state.submittedAt ? 'Submit updated check-in' : 'Submit check-in')) + '</button></div>' +
+    '<p class="muted" style="text-align:center;margin-top:12px;">A copy is emailed to ' + esc(tm.coachEmail || 'you') + '.</p>';
+}
+
+function renderSuccess() {
+  var s = settings, tm = state.team, info = submitInfo || {};
+  var flagged = state.players.filter(isFlagged);
+  return '<div class="centered"><div class="result-icon">&#10003;</div><h1>Thank you' + (tm.coachName ? ', ' + esc(firstName(tm.coachName)) : '') + '</h1>' +
+    '<p class="muted">Your ' + esc(s.period).toLowerCase() + ' check-in for <b>' + esc(info.teamName || teamName()) + '</b> was received' + (info.count ? ' (' + info.count + ' players)' : '') + '.' +
+    (info.replaced ? ' It replaces the check-in submitted earlier for this team.' : '') +
+    (info.emailSent ? ' A confirmation was sent to ' + esc(tm.coachEmail) + '.' : '') + '</p>' +
+    '<div class="summary-list"><div><b>' + esc(tm.practicesHeld) + '</b> practices held &middot; <b>' + esc(tm.matchesPlayed) + '</b> league matches played &middot; ' + (tm.inTournament ? 'competed' : 'did not compete') + ' in the ' + esc(s.tournamentLabel) + '</div>' +
+    (flagged.length ? flagged.map(function (p) {
+      var bits = [];
+      if (p.practMissedExc + p.practMissedUnexc) bits.push('practices missed ' + (p.practMissedExc + p.practMissedUnexc) + ' (' + p.practMissedUnexc + ' unexcused)');
+      if (p.matchMissedExc + p.matchMissedUnexc) bits.push('matches missed ' + (p.matchMissedExc + p.matchMissedUnexc) + ' (' + p.matchMissedUnexc + ' unexcused)');
+      if (tm.inTournament && p.tournament !== 'attended') bits.push(tournLabel(p.tournament));
+      return '<div>' + esc(fullName(p)) + ': ' + esc(bits.join('; ')) + '</div>';
+    }).join('') : '<div>No absences reported for any player.</div>') + '</div>' +
+    '<p class="muted">Need to change something? Your answers stay on this device; edit and submit again' + (s.dueDate ? ' before ' + esc(s.dueDate) : '') + ' and the new version replaces this one.</p>' +
+    '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;"><button type="button" class="btn" id="edit-again">Edit my answers</button>' +
+    '<button type="button" class="btn" data-action="new-team">Check in another team</button></div></div>';
+}
+
+// =============================================================
+// VALIDATION (one function per step; each returns a list of { message })
+// =============================================================
+function validateTeam() {
+  var t = state.team, errs = [];
+  if (!t.coachName.trim()) errs.push({ message: 'Enter your name.' });
+  if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(t.coachEmail.trim())) errs.push({ message: 'Enter your email address.' });
+  if (!t.team) errs.push({ message: 'Choose your team.' });
+  if (t.practicesHeld === null || t.practicesHeld < 1) errs.push({ message: 'Enter the number of practices held so far (at least 1).' });
+  if (t.matchesPlayed === null || t.matchesPlayed < 0) errs.push({ message: 'Enter the number of Saturday league matches played so far (0 is fine).' });
+  if (t.inTournament !== true && t.inTournament !== false) errs.push({ message: 'Say whether the team competed in the ' + settings.tournamentLabel + '.' });
+  return errs;
+}
+function validateRoster() {
+  var errs = [];
+  var named = state.players.filter(hasName);
+  if (!named.length) return [{ message: 'Enter at least one player.' }];
+  if (named.length > CONFIG.MAX_PLAYERS) errs.push({ message: 'A roster can have at most ' + CONFIG.MAX_PLAYERS + ' players.' });
+  var seen = {};
+  state.players.forEach(function (p, i) {
+    if (!hasName(p)) return;
+    if (!p.first.trim() || !p.last.trim()) errs.push({ message: 'Row ' + (i + 1) + ': enter both a first and a last name.' });
+    var k = fullName(p).toLowerCase();
+    if (seen[k]) errs.push({ message: 'Row ' + (i + 1) + ': ' + fullName(p) + ' is listed twice.' });
+    seen[k] = true;
+  });
+  return errs;
+}
+function validatePlayer(i) {
+  var p = state.players[i], tm = state.team, errs = [], who = fullName(p);
+  if (tm.practicesHeld !== null && p.practMissedExc + p.practMissedUnexc > tm.practicesHeld) errs.push({ message: who + ': practices missed (' + (p.practMissedExc + p.practMissedUnexc) + ') is more than practices held (' + tm.practicesHeld + ').' });
+  if (tm.matchesPlayed !== null && p.matchMissedExc + p.matchMissedUnexc > tm.matchesPlayed) errs.push({ message: who + ': matches missed (' + (p.matchMissedExc + p.matchMissedUnexc) + ') is more than matches played (' + tm.matchesPlayed + ').' });
+  return errs;
+}
+function dropBlankRows() {
+  var cur = state.players[state.idx];
+  state.players = state.players.filter(hasName);
+  if (!state.players.length) state.players = [newPlayer()];
+  var at = state.players.indexOf(cur);
+  state.idx = at >= 0 ? at : Math.min(state.idx, state.players.length - 1);
+}
+
+/** Moves to a step, stopping at the first earlier step that is not complete. */
+function goTo(target) {
+  var order = STEPS.map(function (s) { return s[0]; }), want = order.indexOf(target);
+  errors = [];
+  var land = target;
+  for (var k = 0; k < want; k++) {
+    var errs = [];
+    if (order[k] === 'team') errs = validateTeam();
+    else if (order[k] === 'roster') { errs = validateRoster(); if (!errs.length) dropBlankRows(); }
+    else if (order[k] === 'players') {
+      for (var i = 0; i < state.players.length; i++) { errs = validatePlayer(i); if (errs.length) { state.idx = i; break; } }
+    }
+    if (errs.length) { errors = errs; land = order[k]; break; }
+  }
+  if (land === 'players') state.idx = Math.min(state.idx, state.players.length - 1);
+  if (land === 'review') state.players.forEach(function (p) { p.seen = true; });
+  state.step = land;
+  saveDraft(); render();
+  if (errors.length) showErrors(); else window.scrollTo({ top: 0 });
+  return land === target;
+}
+function showErrors() { var el = document.querySelector('.errors'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+
+// =============================================================
+// EVENTS (delegated; attached once)
+// =============================================================
+function scopeObj(scope) { return scope === 'team' ? state.team : state.players[state.idx]; }
+
+function applyNumber(stepperEl, n, fromTyping) {
+  var scope = stepperEl.dataset.scope, field = stepperEl.dataset.field, o = scopeObj(scope);
+  if (!o) return;
+  o[field] = scope === 'team' ? n : (n === null ? 0 : n);
+  stepperEl.classList.toggle('nonzero', (n || 0) > 0);
+  if (!fromTyping) stepperEl.querySelector('input').value = n === null ? '' : n;
+  saveDraft();
+}
+
+function focusRow(i, field) {
+  var el = document.querySelector('.roster-row input[data-r="' + i + '"][data-field="' + (field || 'first') + '"]');
+  if (el) el.focus();
+}
+function addRow() {
+  if (state.players.length >= CONFIG.MAX_PLAYERS) return;
+  state.players.push(newPlayer());
+  errors = []; saveDraft(); render(); focusRow(state.players.length - 1);
+}
+/** "Last, First" / "First<TAB>Last" (spreadsheet) / "First Last". */
+function splitName(line) {
+  var s = line.trim();
+  if (s.indexOf('\t') >= 0) { var c = s.split('\t').map(function (x) { return x.trim(); }).filter(Boolean); return [c[0] || '', c.slice(1).join(' ')]; }
+  if (s.indexOf(',') >= 0) { var parts = s.split(','); return [parts.slice(1).join(' ').trim(), parts[0].trim()]; }
+  var w = s.split(/\s+/); return [w[0] || '', w.slice(1).join(' ')];
+}
+
+function attachHandlers() {
+  var c = $('content');
+
+  c.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('button');
+    if (!btn || !state) return;
+    if (btn.classList.contains('step-btn')) {
+      var st = btn.closest('.stepper'), input = st.querySelector('input');
+      var cur = toInt(input.value); if (cur === null) cur = 0;
+      applyNumber(st, Math.max(0, cur + parseInt(btn.dataset.step, 10))); return;
+    }
+    if (btn.classList.contains('pill')) {
+      var grp = btn.closest('.pill-group'), o = scopeObj(grp.dataset.scope), f = grp.dataset.field;
+      o[f] = f === 'inTournament' ? btn.dataset.value === 'true' : btn.dataset.value;
+      grp.querySelectorAll('.pill').forEach(function (b) { var on = b === btn; b.classList.toggle('selected', on); b.setAttribute('aria-pressed', on); });
+      saveDraft();
+      return;
+    }
+    var action = btn.dataset.action, idx = toInt(btn.dataset.idx);
+    if (action === 'goto' || action === 'next') { goTo(btn.dataset.step); return; }
+    if (action === 'add-row') { addRow(); return; }
+    if (action === 'remove-row') {
+      var p = state.players[idx];
+      if (hasData(p) && !confirm('Remove ' + fullName(p) + ' and the numbers entered for them?')) return;
+      state.players.splice(idx, 1);
+      if (!state.players.length) state.players = [newPlayer()];
+      state.idx = Math.min(state.idx, state.players.length - 1);
+      errors = []; saveDraft(); render(); return;
+    }
+    if (action === 'next-player') {
+      var errs = validatePlayer(state.idx);
+      if (errs.length) { errors = errs; render(); showErrors(); return; }
+      state.players[state.idx].seen = true;
+      if (state.idx >= state.players.length - 1) { goTo('review'); return; }
+      state.idx++; errors = []; saveDraft(); render(); window.scrollTo({ top: 0 }); return;
+    }
+    if (action === 'prev-player') {
+      if (state.idx === 0) { goTo('roster'); return; }
+      state.idx--; errors = []; saveDraft(); render(); window.scrollTo({ top: 0 }); return;
+    }
+    if (action === 'jump') {
+      if (state.step === 'players') state.players[state.idx].seen = true;
+      state.idx = idx; state.step = 'players'; errors = []; saveDraft(); render(); window.scrollTo({ top: 0 }); return;
+    }
+    if (action === 'new-team') {
+      if (!confirm('Start a check-in for a different team? The answers for ' + (teamName() || 'this team') + ' will be cleared from this device' + (state.submittedAt ? ' (what you submitted is safe).' : '.'))) return;
+      state = blankState(state.team); view = 'form'; errors = []; submitInfo = null; saveDraft(); render(); window.scrollTo({ top: 0 }); return;
+    }
+    if (btn.id === 'submit-btn') { submit(); return; }
+    if (btn.id === 'edit-again') { view = 'form'; state.step = 'review'; errors = []; render(); return; }
+  });
+
+  c.addEventListener('input', function (ev) {
+    var el = ev.target;
+    if (!state) return;
+    if (el.matches('.stepper input')) { var n = toInt(el.value); applyNumber(el.closest('.stepper'), n === null ? null : Math.max(0, n), true); return; }
+    if (el.matches('.roster-row input')) { var p = state.players[toInt(el.dataset.r)]; if (p) { p[el.dataset.field] = el.value; saveDraft(); } return; }
+    if (el.dataset.scope) { var o = scopeObj(el.dataset.scope); if (o) { o[el.dataset.field] = el.value; saveDraft(); } }
+  });
+
+  c.addEventListener('change', function (ev) {
+    var el = ev.target;
+    if (!state) return;
+    if (el.id === 'reviewed') { state.reviewed = el.checked; saveDraft(); return; }
+    if (el.id === 'f-team') { state.team.team = el.value; saveDraft(); var h = document.querySelector('h1'); if (h) h.innerHTML = (teamName() ? esc(teamName()) + ' &middot; ' : '') + esc(settings.season) + ' check-in'; return; }
+    if (el.matches('.stepper input') && el.value === '' && el.closest('.stepper').dataset.scope === 'player') applyNumber(el.closest('.stepper'), 0);
+  });
+
+  // Roster entry: Tab off the last name of the last row, or Enter anywhere, starts the next player.
+  c.addEventListener('keydown', function (ev) {
+    var el = ev.target;
+    if (!state || !el.matches || !el.matches('.roster-row input')) return;
+    var i = toInt(el.dataset.r), p = state.players[i], isLastRow = i === state.players.length - 1;
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      if (!isLastRow) focusRow(i + 1);
+      else if (hasName(p)) addRow();
+      return;
+    }
+    if (ev.key === 'Tab' && !ev.shiftKey && !ev.altKey && !ev.ctrlKey && !ev.metaKey && el.dataset.field === 'last' && isLastRow && hasName(p) && state.players.length < CONFIG.MAX_PLAYERS) {
+      ev.preventDefault(); addRow();
+    }
+  });
+
+  // Pasting several lines into the roster fills one row per line.
+  c.addEventListener('paste', function (ev) {
+    var el = ev.target;
+    if (!state || !el.matches || !el.matches('.roster-row input')) return;
+    var text = (ev.clipboardData || window.clipboardData).getData('text') || '';
+    var lines = text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    if (lines.length < 2) return;
+    ev.preventDefault();
+    var at = toInt(el.dataset.r);
+    var names = lines.map(splitName);
+    if (!hasName(state.players[at])) { var first = names.shift(); state.players[at].first = first[0]; state.players[at].last = first[1]; }
+    var extra = names.slice(0, Math.max(0, CONFIG.MAX_PLAYERS - state.players.length)).map(function (nm) { return newPlayer(nm[0], nm[1]); });
+    Array.prototype.splice.apply(state.players, [at + 1, 0].concat(extra));
+    errors = []; saveDraft(); render(); focusRow(Math.min(at + extra.length, state.players.length - 1), 'last');
+  });
+}
+
+// =============================================================
+// SUBMIT
+// =============================================================
+async function submit() {
+  if (!goTo('review')) return;
+  if (!state.reviewed) { errors = [{ message: 'Tick the box to confirm you have reviewed every player.' }]; render(); showErrors(); return; }
+  var tm = state.team;
+  var payload = {
+    submittedAt: new Date().toISOString(),
+    formUrl: location.origin + location.pathname,
+    period: settings.period,
+    team: { coachName: tm.coachName.trim(), coachEmail: tm.coachEmail.trim(), team: tm.team,
+            practicesHeld: tm.practicesHeld, matchesPlayed: tm.matchesPlayed, inTournament: tm.inTournament, notes: tm.notes.trim() },
+    players: state.players.map(function (p) {
+      return { first: p.first.trim(), last: p.last.trim(), practMissedExc: p.practMissedExc, practMissedUnexc: p.practMissedUnexc, matchMissedExc: p.matchMissedExc, matchMissedUnexc: p.matchMissedUnexc, tournament: p.tournament, notes: p.notes.trim() };
+    }),
+    reviewedAll: true
+  };
+  view = 'submitting'; render();
+  try {
+    var res = await fetch(API_URL, { method: 'POST', mode: 'cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), redirect: 'follow' });
+    var body = null; try { body = await res.json(); } catch (e) {}
+    if (!res.ok || !body || body.ok === false) throw new Error((body && body.error) || ('Server returned ' + res.status));
+    submitInfo = body;
+    state.submittedAt = payload.submittedAt; state.reviewed = false;
+    view = 'success'; writeDraft(); setSaveStatus('saved', 'Submitted');
+    render(); window.scrollTo({ top: 0 });
+  } catch (err) {
+    view = 'form'; errors = [{ message: 'Submission failed: ' + (err.message || err) + '. Your answers are still here; please try again.' }]; render(); showErrors();
+  }
+}
+
+// =============================================================
+// INIT
+// =============================================================
+async function init() {
+  attachHandlers();
+  if (API_URL.indexOf('PASTE_') === 0) { errors = [{ title: 'Not connected yet', message: 'The check-in page is not connected to the server (WEBHOOK_URL not set).' }]; view = 'error'; render(); return; }
+  render();
+  try {
+    var res = await fetch(API_URL + (API_URL.indexOf('?') >= 0 ? '&' : '?') + 'action=settings', { method: 'GET', redirect: 'follow' });
+    var body = await res.json();
+    if (!body || !body.ok || !body.settings) throw new Error((body && body.error) || 'Unexpected response from the server.');
+    settings = body.settings;
+    settings.dueDate = fmtDue(settings.dueDate);
+    $('brand-subtitle').textContent = 'Select commitment check-in · ' + (settings.season || '');
+    $('footer-note').innerHTML = 'Problems with this page? <a href="mailto:' + esc(settings.contactEmail) + '">' + esc(settings.contactEmail) + '</a>';
+    var restored = restoreDraft(loadDraft());
+    state = restored || blankState();
+    if (restored) setSaveStatus('saved', 'Draft restored');
+    view = 'form'; render();
+  } catch (err) {
+    errors = [{ title: 'Could not load the check-in', message: 'Check your connection and try again. (' + (err.message || err) + ')', retry: true }];
+    view = 'error'; render();
+  }
+}
+init();
+</script>
+</body>
+</html>
