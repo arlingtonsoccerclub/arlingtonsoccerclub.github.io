@@ -190,10 +190,10 @@ const CONFIG = {
 };
 const TOURNAMENT_OPTIONS = [
   ['attended', 'Attended all'],
-  ['partial_approved', 'Missed some (coach approved)'],
-  ['partial_unapproved', 'Missed some (not approved)'],
-  ['missed_approved', 'Missed all (coach approved)'],
-  ['missed_unapproved', 'Missed all (not approved)']
+  ['partial_approved', 'Missed some matches (excused)'],
+  ['partial_unapproved', 'Missed some matches (unexcused)'],
+  ['missed_approved', 'Missed the whole tournament (excused)'],
+  ['missed_unapproved', 'Missed the whole tournament (unexcused)']
 ];
 const COUNT_FIELDS = ['practMissedExc', 'practMissedUnexc', 'matchMissedExc', 'matchMissedUnexc'];
 const STEPS = [['team', 'Coach & team'], ['roster', 'Roster'], ['players', 'Players'], ['review', 'Review']];
@@ -212,6 +212,10 @@ let view = 'loading';       // loading | form | submitting | success | error
 let errors = [];
 let submitInfo = null;
 let saveTimer = null;
+const TOKEN = (params.get('t') || '').trim();   // the team's personal link code
+const DRAFT_KEY = CONFIG.DRAFT_KEY + (TOKEN ? ':' + TOKEN : '');   // one draft per team link
+let linked = null;          // { name, coachName, coachEmail } when opened from a personal link
+const clubRosters = {};     // team name -> [{first,last}] (the club's list), or a pending Promise
 
 function newPlayer(first, last) {
   return { first: first || '', last: last || '', practMissedExc: 0, practMissedUnexc: 0, matchMissedExc: 0, matchMissedUnexc: 0, tournament: 'attended', notes: '', seen: false };
@@ -220,10 +224,55 @@ function blankState(keep) {
   keep = keep || {};
   return {
     step: 'team', idx: 0, reviewed: false, submittedAt: null,
-    team: { coachName: keep.coachName || '', coachEmail: keep.coachEmail || '', team: '',
+    team: { coachName: keep.coachName || (linked && linked.coachName) || '', coachEmail: keep.coachEmail || (linked && linked.coachEmail) || '', team: linked ? linked.name : '',
             practicesHeld: null, matchesPlayed: null, inTournament: null, notes: '' },
-    players: [newPlayer()]
+    players: [newPlayer()],
+    rosterFrom: ''          // team whose club list the roster was started from ('' = typed by the coach)
   };
+}
+
+// ---- The club's list for a team: the roster step starts from it, the coach can then edit it.
+function clubList(team) { var r = clubRosters[team]; return Array.isArray(r) ? r : null; }
+/** The club's list arrives with the personal link (see init); there is none for the open form. */
+function setClubRoster(team, players) {
+  clubRosters[team] = (Array.isArray(players) ? players : []).map(function (x) { return { first: String(x.first || '').trim(), last: String(x.last || '').trim() }; }).filter(function (x) { return x.first || x.last; });
+}
+function fetchClubRoster(team) {
+  if (team && !clubRosters[team]) clubRosters[team] = [];
+  return Promise.resolve(clubRosters[team] || []);
+}
+/** Start from the club's list unless that would throw away something the coach entered. */
+function canPrefill() {
+  var team = teamName(), list = clubList(team);
+  if (!list || !list.length || state.rosterFrom === team || state.submittedAt) return false;
+  if (state.players.some(hasData)) return false;
+  return !!state.rosterFrom || !state.players.some(hasName);
+}
+/** A roster started from another team's list is dropped when the new team has no list of its own. */
+function dropOtherTeamsList() {
+  var team = teamName(), list = clubList(team);
+  if (!list || list.length || !state.rosterFrom || state.rosterFrom === team || state.submittedAt || state.players.some(hasData)) return false;
+  state.players = [newPlayer()]; state.rosterFrom = ''; state.idx = 0;
+  return true;
+}
+function useClubList() {
+  var team = teamName(), list = clubList(team);
+  if (!list || !list.length) return false;
+  state.players = list.slice(0, CONFIG.MAX_PLAYERS).map(function (x) { return newPlayer(x.first, x.last); });
+  state.rosterFrom = team; state.idx = 0;
+  return true;
+}
+/** Called when the roster step is shown, and again when the list arrives. */
+function prefillRoster() {
+  var team = teamName();
+  if (!team) return;
+  if (clubList(team)) { if ((canPrefill() && useClubList()) || dropOtherTeamsList()) saveDraft(); return; }
+  fetchClubRoster(team).then(function () {
+    if (!state || view !== 'form' || teamName() !== team) return;
+    var changed = (canPrefill() && useClubList()) || dropOtherTeamsList();
+    if (changed) saveDraft();
+    if (state.step === 'roster' && (changed || clubList(team).length)) render();   // also shows the "club's list" link
+  });
 }
 function $(id) { return document.getElementById(id); }
 function toInt(v) { var n = parseInt(v, 10); return isNaN(n) ? null : n; }
@@ -246,7 +295,7 @@ function writeDraft() {
   saveTimer = null;
   if (!state || !settings) return;
   try {
-    localStorage.setItem(CONFIG.DRAFT_KEY, JSON.stringify(Object.assign({}, state, { _period: settings.period })));
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(Object.assign({}, state, { _period: settings.period })));
     if (view === 'form') setSaveStatus('saved', 'Saved on this device');
   } catch (e) { setSaveStatus('error', 'Could not save draft'); }
 }
@@ -255,7 +304,7 @@ function flushDraft() { if (saveTimer) { clearTimeout(saveTimer); writeDraft(); 
 window.addEventListener('pagehide', flushDraft);
 window.addEventListener('beforeunload', flushDraft);
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushDraft(); });
-function loadDraft() { try { var raw = localStorage.getItem(CONFIG.DRAFT_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
+function loadDraft() { try { var raw = localStorage.getItem(DRAFT_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
 function setSaveStatus(cls, text) { var el = $('save-status'); el.className = 'save-status ' + (cls || ''); el.innerHTML = text ? '<span class="save-dot"></span>' + esc(text) : ''; }
 
 /** Rebuilds state from a saved draft. A draft from an earlier period keeps the coach, team and names only. */
@@ -264,7 +313,8 @@ function restoreDraft(d) {
   if (!d || typeof d !== 'object' || !d.team || !Array.isArray(d.players)) return null;
   var samePeriod = d._period === settings.period;
   ['coachName', 'coachEmail', 'team'].forEach(function (f) { s.team[f] = String(d.team[f] || ''); });
-  if ((settings.teams || []).indexOf(s.team.team) < 0) s.team.team = '';
+  if (linked) s.team.team = linked.name;
+  else if ((settings.teams || []).indexOf(s.team.team) < 0) s.team.team = '';
   s.players = d.players.filter(function (p) { return p && typeof p === 'object'; }).map(function (p) {
     var np = newPlayer(String(p.first || ''), String(p.last || ''));
     if (samePeriod) {
@@ -275,6 +325,7 @@ function restoreDraft(d) {
     return np;
   });
   if (!s.players.length) s.players = [newPlayer()];
+  s.rosterFrom = String(d.rosterFrom || '');
   if (samePeriod) {
     s.team.practicesHeld = toInt(d.team.practicesHeld); s.team.matchesPlayed = toInt(d.team.matchesPlayed);
     s.team.inTournament = d.team.inTournament === true ? true : (d.team.inTournament === false ? false : null);
@@ -313,7 +364,7 @@ function renderTitle() {
     '<p class="subhead">' + esc(settings.period) + (settings.dueDate ? ' &middot; due ' + esc(settings.dueDate) : '') + '</p>';
   if (settings.accepting === false) html += '<div class="banner warn">This check-in is closed. Contact the BAYS directors if you need to make a change.</div>';
   else if (state.submittedAt) html += '<div class="banner info">You submitted this check-in from this device on <b>' + esc(fmtDate(state.submittedAt)) + '</b>. Submitting again replaces it. ' +
-    '<button type="button" class="link-btn" data-action="new-team">Check in a different team instead</button></div>';
+    (linked ? '' : '<button type="button" class="link-btn" data-action="new-team">Check in a different team instead</button>') + '</div>';
   return html;
 }
 
@@ -355,23 +406,26 @@ function stepper(scope, field, value, opts) {
 // ---- Step 1: coach & team
 function renderTeam() {
   var t = state.team, s = settings;
-  return '<div class="card"><h2>What the directors need</h2>' +
-    '<p class="muted" style="margin:0 0 8px;">For <b>every player</b> on your roster, report the facts for the ' + esc(s.season) + ' season so far: practices missed, Saturday league matches missed, and ' + esc(s.tournamentLabel) + ' attendance. ' +
-    'You are not being asked to judge anyone. The club applies the Select commitment policy consistently from what coaches report. Responses are confidential to the BAYS directors.</p>' +
+  return '<div class="card"><h2>Club request</h2>' +
+    '<p class="muted" style="margin:0 0 8px;">In an effort to streamline and ease the burden on coaches, Arlington Soccer Club is conducting a club-wide ' + esc(s.season) + ' check-in across all BAYS Select teams. ' +
+    'For <b>every player</b> on your roster, please report on practice, league match, and ' + esc(s.tournamentLabel) + ' attendance. ' +
+    'The club applies the Select commitment policy consistently from what coaches report. Responses go only to ASC club leadership.</p>' +
+    '<p class="muted" style="margin:0 0 8px;">This check-in should reflect input from all of the team\'s coaches, with the <b>head coach</b> responsible for submitting the final form. <b>Please submit one entry per player</b>, and have all coaches confirm the entries before you submit.</p>' +
     '<p class="muted" style="margin:0;">Four steps: your team, your roster, each player in turn, then a review before you submit. About ten minutes.</p></div>' +
 
     '<div class="card"><h2>Coach &amp; team</h2><div class="grid-2" style="margin-top:10px;">' +
     textField('team', 'coachName', 'Your name', t.coachName, { autocomplete: 'name' }) +
     textField('team', 'coachEmail', 'Your email', t.coachEmail, { type: 'email', autocomplete: 'email', max: 120 }) +
     '<div class="field"><label class="field-label" for="f-team">' + esc(s.season) + ' team</label>' +
+    (linked ? '<input type="text" id="f-team" value="' + esc(linked.name) + '" readonly aria-readonly="true" style="background:var(--surface-2, #f3f3ef);color:var(--text-2);">' :
     '<select id="f-team" data-scope="team" data-field="team"><option value="">Choose your team…</option>' +
     (s.teams || []).map(function (name) { return '<option value="' + esc(name) + '"' + (name === t.team ? ' selected' : '') + '>' + esc(name) + '</option>'; }).join('') +
-    '</select></div>' +
+    '</select>') + '</div>' +
     '</div></div>' +
 
     '<div class="card"><div class="card-head"><h2>Team totals so far this season</h2><span class="muted">From the first week of the season through today.</span></div><div class="grid-2">' +
     '<div class="field"><span class="field-label">Practices held</span><p class="field-help">Team training sessions held so far (not counting cancellations).</p>' + stepper('team', 'practicesHeld', t.practicesHeld, { placeholder: '–', label: 'Practices held' }) + '</div>' +
-    '<div class="field"><span class="field-label">Saturday league matches played</span><p class="field-help">League games the team has played so far.</p>' + stepper('team', 'matchesPlayed', t.matchesPlayed, { placeholder: '–', label: 'League matches played' }) + '</div>' +
+    '<div class="field"><span class="field-label">Regularly scheduled Saturday league matches played</span><p class="field-help">League games the team has played so far (not counting rescheduled games).</p>' + stepper('team', 'matchesPlayed', t.matchesPlayed, { placeholder: '–', label: 'League matches played' }) + '</div>' +
     '<div class="field"><span class="field-label">Did the team compete in the ' + esc(s.tournamentLabel) + '?</span><p class="field-help">If not, the tournament question is skipped for every player.</p>' +
     pills('team', 'inTournament', [['true', 'Yes'], ['false', 'No']], t.inTournament === null ? '' : String(t.inTournament)) + '</div>' +
     '</div>' +
@@ -391,10 +445,15 @@ function renderRoster() {
       '<button type="button" class="x-btn" data-action="remove-row" data-idx="' + i + '" aria-label="Remove player ' + (i + 1) + '" tabindex="-1">&times;</button></div>';
   }).join('');
   var named = state.players.filter(hasName).length;
+  var list = clubList(teamName()), hasList = !!(list && list.length), fromClub = hasList && state.rosterFrom === teamName();
+  var intro = fromClub
+    ? 'This is the club\'s list for <b>' + esc(teamName()) + '</b>. Please check it: fix a name by typing over it, remove a player who was never on the team with &times;, and add anyone who is missing with the + button. Keep players who left during the season.'
+    : 'Enter every player on the team, including anyone who left during the season. Press <b>Tab</b> or <b>Enter</b> after a last name to start the next player, or use the + button. You can also paste a list of names, one per line.';
   return '<div class="card"><div class="card-head"><h2>Roster</h2><span class="muted">' + named + ' player' + (named === 1 ? '' : 's') + '</span></div>' +
-    '<p class="muted" style="margin:0 0 12px;">Enter every player on the team, including anyone who left during the season. Press <b>Tab</b> or <b>Enter</b> after a last name to start the next player, or use the + button. You can also paste a list of names, one per line.</p>' +
+    '<p class="muted" id="roster-intro" style="margin:0 0 12px;">' + intro + '</p>' +
     '<div id="roster-rows">' + rows + '</div>' +
-    '<button type="button" class="btn" data-action="add-row" style="margin-top:4px;">+ Add player</button></div>' +
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:4px;"><button type="button" class="btn" data-action="add-row">+ Add player</button>' +
+    (hasList ? '<button type="button" class="link-btn" data-action="club-list">' + (fromClub ? 'Reset to the club\'s list' : 'Use the club\'s list (' + list.length + ' players)') + '</button>' : '') + '</div></div>' +
     renderErrors() +
     '<div class="nav"><button type="button" class="btn btn-ghost" data-action="goto" data-step="team">Back</button>' +
     '<button type="button" class="btn btn-primary" data-action="next" data-step="players">Next: player details</button></div>';
@@ -411,7 +470,7 @@ function renderPlayer() {
     '<div class="count-group"><h3>Practices missed <span class="optional">(of ' + esc(tm.practicesHeld) + ' held)</span></h3><div class="count-pair">' +
     '<div><div class="cell-label">Excused</div>' + stepper('player', 'practMissedExc', p.practMissedExc, { label: 'Practices missed, excused' }) + '</div>' +
     '<div><div class="cell-label">Unexcused</div>' + stepper('player', 'practMissedUnexc', p.practMissedUnexc, { unexc: true, label: 'Practices missed, unexcused' }) + '</div></div></div>' +
-    '<div class="count-group"><h3>Saturday league matches missed <span class="optional">(of ' + esc(tm.matchesPlayed) + ' played)</span></h3><div class="count-pair">' +
+    '<div class="count-group"><h3>Regularly scheduled Saturday league matches missed <span class="optional">(not counting rescheduled games; of ' + esc(tm.matchesPlayed) + ' played)</span></h3><div class="count-pair">' +
     '<div><div class="cell-label">Excused</div>' + stepper('player', 'matchMissedExc', p.matchMissedExc, { label: 'Matches missed, excused' }) + '</div>' +
     '<div><div class="cell-label">Unexcused</div>' + stepper('player', 'matchMissedUnexc', p.matchMissedUnexc, { unexc: true, label: 'Matches missed, unexcused' }) + '</div></div></div>' +
     (tm.inTournament ? '<div class="count-group"><h3>' + esc(settings.tournamentLabel) + '</h3><div style="margin-bottom:12px;">' + pills('player', 'tournament', TOURNAMENT_OPTIONS, p.tournament, true) + '</div></div>' : '') +
@@ -473,7 +532,7 @@ function renderSuccess() {
     }).join('') : '<div>No absences reported for any player.</div>') + '</div>' +
     '<p class="muted">Need to change something? Your answers stay on this device; edit and submit again' + (s.dueDate ? ' before ' + esc(s.dueDate) : '') + ' and the new version replaces this one.</p>' +
     '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;"><button type="button" class="btn" id="edit-again">Edit my answers</button>' +
-    '<button type="button" class="btn" data-action="new-team">Check in another team</button></div></div>';
+    (linked ? '' : '<button type="button" class="btn" data-action="new-team">Check in another team</button>') + '</div></div>';
 }
 
 // =============================================================
@@ -485,7 +544,7 @@ function validateTeam() {
   if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(t.coachEmail.trim())) errs.push({ message: 'Enter your email address.' });
   if (!t.team) errs.push({ message: 'Choose your team.' });
   if (t.practicesHeld === null || t.practicesHeld < 1) errs.push({ message: 'Enter the number of practices held so far (at least 1).' });
-  if (t.matchesPlayed === null || t.matchesPlayed < 0) errs.push({ message: 'Enter the number of Saturday league matches played so far (0 is fine).' });
+  if (t.matchesPlayed === null || t.matchesPlayed < 0) errs.push({ message: 'Enter the number of regularly scheduled Saturday league matches played so far (0 is fine).' });
   if (t.inTournament !== true && t.inTournament !== false) errs.push({ message: 'Say whether the team competed in the ' + settings.tournamentLabel + '.' });
   return errs;
 }
@@ -535,6 +594,7 @@ function goTo(target) {
   if (land === 'players') state.idx = Math.min(state.idx, state.players.length - 1);
   if (land === 'review') state.players.forEach(function (p) { p.seen = true; });
   state.step = land;
+  if (land === 'roster') prefillRoster();
   saveDraft(); render();
   if (errors.length) showErrors(); else window.scrollTo({ top: 0 });
   return land === target;
@@ -593,6 +653,11 @@ function attachHandlers() {
     var action = btn.dataset.action, idx = toInt(btn.dataset.idx);
     if (action === 'goto' || action === 'next') { goTo(btn.dataset.step); return; }
     if (action === 'add-row') { addRow(); return; }
+    if (action === 'club-list') {
+      if (state.players.some(function (q) { return hasName(q) && (state.rosterFrom !== teamName() || hasData(q)); }) && !confirm('Replace the roster on this page with the club\'s list? Names and numbers you entered here will be removed.')) return;
+      if (useClubList()) { errors = []; saveDraft(); render(); }
+      return;
+    }
     if (action === 'remove-row') {
       var p = state.players[idx];
       if (hasData(p) && !confirm('Remove ' + fullName(p) + ' and the numbers entered for them?')) return;
@@ -636,7 +701,7 @@ function attachHandlers() {
     var el = ev.target;
     if (!state) return;
     if (el.id === 'reviewed') { state.reviewed = el.checked; saveDraft(); return; }
-    if (el.id === 'f-team') { state.team.team = el.value; saveDraft(); var h = document.querySelector('h1'); if (h) h.innerHTML = (teamName() ? esc(teamName()) + ' &middot; ' : '') + esc(settings.season) + ' check-in'; return; }
+    if (el.id === 'f-team' && !linked) { state.team.team = el.value; fetchClubRoster(el.value); saveDraft(); var h = document.querySelector('h1'); if (h) h.innerHTML = (teamName() ? esc(teamName()) + ' &middot; ' : '') + esc(settings.season) + ' check-in'; return; }
     if (el.matches('.stepper input') && el.value === '' && el.closest('.stepper').dataset.scope === 'player') applyNumber(el.closest('.stepper'), 0);
   });
 
@@ -682,6 +747,7 @@ async function submit() {
   var tm = state.team;
   var payload = {
     submittedAt: new Date().toISOString(),
+    token: TOKEN || undefined,
     formUrl: location.origin + location.pathname,
     period: settings.period,
     team: { coachName: tm.coachName.trim(), coachEmail: tm.coachEmail.trim(), team: tm.team,
@@ -713,10 +779,13 @@ async function init() {
   if (API_URL.indexOf('PASTE_') === 0) { errors = [{ title: 'Not connected yet', message: 'The check-in page is not connected to the server (WEBHOOK_URL not set).' }]; view = 'error'; render(); return; }
   render();
   try {
-    var res = await fetch(API_URL + (API_URL.indexOf('?') >= 0 ? '&' : '?') + 'action=settings', { method: 'GET', redirect: 'follow' });
+    var res = await fetch(API_URL + (API_URL.indexOf('?') >= 0 ? '&' : '?') + (TOKEN ? 'action=team&t=' + encodeURIComponent(TOKEN) : 'action=settings'), { method: 'GET', redirect: 'follow' });
     var body = await res.json();
+    if (body && body.badLink) { settings = null; errors = [{ title: 'This link does not work', message: 'It may be incomplete or out of date. Open the link from your most recent check-in email, or ask the BAYS directors to send it again.' }]; view = 'error'; render(); return; }
     if (!body || !body.ok || !body.settings) throw new Error((body && body.error) || 'Unexpected response from the server.');
     settings = body.settings;
+    if (TOKEN && body.team) { linked = { name: String(body.team.name || ''), coachName: String(body.team.coachName || ''), coachEmail: String(body.team.coachEmail || '') }; setClubRoster(linked.name, body.players); }
+    if (!linked && !settings.openForm) { errors = [{ title: 'Use your personal link', message: 'Each Select coach gets their own link to this form by email. Open the form from that email. If you cannot find it, ask the BAYS directors to send it again.' }]; view = 'error'; render(); return; }
     settings.dueDate = fmtDue(settings.dueDate);
     $('brand-subtitle').textContent = 'Select commitment check-in · ' + (settings.season || '');
     $('footer-note').innerHTML = 'Problems with this page? <a href="mailto:' + esc(settings.contactEmail) + '">' + esc(settings.contactEmail) + '</a>';
@@ -724,6 +793,7 @@ async function init() {
     state = restored || blankState();
     if (restored) setSaveStatus('saved', 'Draft restored');
     view = 'form'; render();
+    if (state.step === 'roster') prefillRoster(); else fetchClubRoster(teamName());
   } catch (err) {
     errors = [{ title: 'Could not load the check-in', message: 'Check your connection and try again. (' + (err.message || err) + ')', retry: true }];
     view = 'error'; render();
